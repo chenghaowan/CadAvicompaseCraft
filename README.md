@@ -27,6 +27,9 @@ The same clip becomes a **1.00 MB** H.264 MP4 — about **238× smaller**.
 - **Document-ready white background** — border flood-fill keying with feathered edges and
   enclosed-region handling, designed for pasting captures into Word or PowerPoint.
   Can be disabled with one checkbox or flag.
+- **Mirror video (生成对称视频)** — one checkbox or `--mirror` additionally encodes a
+  left-right mirrored copy next to the normal output. Frames are flipped in the Rust
+  pipeline and encoded by a second FFmpeg process, so decoding and keying run only once.
 - **Batch GUI** — drag and drop multiple `.avi` files, pick a quality preset, watch
   per-file progress, cancel at any time.
 - **Scriptable CLI** — stable flags for CRF, preset, output path, and background handling.
@@ -84,9 +87,11 @@ FFmpeg 9.0.2 is bundled, so there is nothing else to install. The archive also c
 
 4. Leave **背景抹白** (whiten background) checked for document-ready output, or uncheck it
    to keep the original gradient background.
-5. Click **开始压缩** (Start). Each file shows its own progress; **取消** (Cancel) stops
+5. Check **生成对称视频** (mirror video) to also produce a left-right mirrored copy as
+   `<output>_mirror.mp4` alongside the normal output.
+6. Click **开始压缩** (Start). Each file shows its own progress; **取消** (Cancel) stops
    the batch.
-6. Output is written next to each source file as `<name>_compressed.mp4`. If that name
+7. Output is written next to each source file as `<name>_compressed.mp4`. If that name
    exists, a numeric suffix is added — existing files are never overwritten.
 
 > The GUI and CLI messages are currently in Chinese.
@@ -94,7 +99,7 @@ FFmpeg 9.0.2 is bundled, so there is nothing else to install. The archive also c
 ### CLI
 
 ```bat
-cadcompress-cli.exe <input.avi> [-o <output.mp4>] [--crf N] [--preset P] [--keep-bg]
+cadcompress-cli.exe <input.avi> [-o <output.mp4>] [--crf N] [--preset P] [--keep-bg] [--mirror]
 ```
 
 ```bat
@@ -103,6 +108,9 @@ cadcompress-cli.exe capture.avi
 
 :: Keep the original background and target a smaller file
 cadcompress-cli.exe capture.avi -o small.mp4 --crf 24 --keep-bg
+
+:: Also produce a left-right mirrored copy (small_compressed_mirror.mp4)
+cadcompress-cli.exe capture.avi -o small.mp4 --mirror
 ```
 
 | Option | Default | Description |
@@ -112,6 +120,7 @@ cadcompress-cli.exe capture.avi -o small.mp4 --crf 24 --keep-bg
 | `--crf <0-51>` | `20` | x264 quality/size trade-off; 18–23 are safe, 26+ softens thin lines |
 | `--preset <name>` | `medium` | x264 speed preset; `slow` is ~1.4% smaller but ~50% slower |
 | `--keep-bg` | off | Keep the original background instead of whitening it |
+| `--mirror` | off | Additionally encode a left-right mirrored copy (`<output>_mirror.mp4`) |
 | `--no-download` | off | Fail with an error instead of auto-downloading FFmpeg |
 | `-h, --help` | — | Show usage |
 | `-V, --version` | — | Show version |

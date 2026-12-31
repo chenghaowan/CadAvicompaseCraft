@@ -8,4 +8,7 @@ pub mod pipeline;
 pub mod sha256;
 
 pub use fetch::{ensure_ffmpeg, install_dir, DlProgress};
-pub use pipeline::{compress, default_output, resolve_ffmpeg, Options, Outcome, Progress};
+pub use pipeline::{
+    compress, compress_with_mirror, default_output, resolve_ffmpeg, suffixed_output, Options,
+    Outcome, Progress,
+};

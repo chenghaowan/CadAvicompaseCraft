@@ -6,8 +6,10 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{channel, Receiver};
 use std::sync::Arc;
 
-use cadcompress_core::pipeline::default_output;
-use cadcompress_core::{compress, resolve_ffmpeg, Options, Outcome};
+use cadcompress_core::pipeline::{default_output, suffixed_output};
+use cadcompress_core::{
+    compress, compress_with_mirror, resolve_ffmpeg, Options, Outcome, Progress,
+};
 use eframe::egui;
 
 fn main() -> eframe::Result<()> {
@@ -52,7 +54,8 @@ impl Quality {
 enum Status {
     Pending,
     Running(f32),
-    Done(Outcome, PathBuf),
+    /// 主输出，外加勾选“生成对称视频”时的镜像输出
+    Done(Outcome, PathBuf, Option<(Outcome, PathBuf)>),
     Failed(String),
 }
 
@@ -71,7 +74,7 @@ impl Item {
 
 enum Msg {
     Progress(usize, f32),
-    Done(usize, Outcome, PathBuf),
+    Done(usize, Outcome, PathBuf, Option<(Outcome, PathBuf)>),
     Failed(usize, String),
     Finished,
     DlProgress(Option<f32>),
@@ -88,6 +91,7 @@ struct App {
     items: Vec<Item>,
     quality: Quality,
     white_bg: bool,
+    mirror: bool,
     running: bool,
     downloading: Option<Downloading>,
     ffmpeg: Option<PathBuf>,
@@ -103,6 +107,7 @@ impl App {
             items: Vec::new(),
             quality: Quality::Standard,
             white_bg: true,
+            mirror: false,
             running: false,
             downloading: None,
             ffmpeg: None,
@@ -144,6 +149,7 @@ impl App {
         opts.crf = crf;
         opts.preset = preset.to_string();
         opts.white_bg = self.white_bg;
+        let mirror = self.mirror;
 
         let jobs: Vec<(usize, PathBuf)> = self
             .items
@@ -174,27 +180,28 @@ impl App {
                 }
                 let out = default_output(&path);
                 let mut last = f32::NEG_INFINITY;
-                let res = compress(
-                    &path,
-                    &out,
-                    &opts,
-                    &ffmpeg,
-                    |p| {
-                        let pct = if p.total > 0 {
-                            p.done as f32 / p.total as f32 * 100.0
-                        } else {
-                            0.0
-                        };
-                        if pct - last >= 0.5 {
-                            last = pct;
-                            let _ = tx.send(Msg::Progress(idx, pct));
-                        }
-                    },
-                    &cancel,
-                );
+                let mut report = |p: Progress| {
+                    let pct = if p.total > 0 {
+                        p.done as f32 / p.total as f32 * 100.0
+                    } else {
+                        0.0
+                    };
+                    if pct - last >= 0.5 {
+                        last = pct;
+                        let _ = tx.send(Msg::Progress(idx, pct));
+                    }
+                };
+                let res = if mirror {
+                    let out_m = suffixed_output(&out, "_mirror");
+                    compress_with_mirror(&path, &out, &out_m, &opts, &ffmpeg, &mut report, &cancel)
+                        .map(|(o, om)| (o, out, Some((om, out_m))))
+                } else {
+                    compress(&path, &out, &opts, &ffmpeg, &mut report, &cancel)
+                        .map(|o| (o, out, None))
+                };
                 match res {
-                    Ok(o) => {
-                        let _ = tx.send(Msg::Done(idx, o, out));
+                    Ok((o, out, m)) => {
+                        let _ = tx.send(Msg::Done(idx, o, out, m));
                     }
                     Err(e) => {
                         let _ = tx.send(Msg::Failed(idx, e.to_string()));
@@ -247,9 +254,9 @@ impl App {
                         item.status = Status::Running(pct);
                     }
                 }
-                Msg::Done(i, o, out) => {
+                Msg::Done(i, o, out, m) => {
                     if let Some(item) = self.items.get_mut(i) {
-                        item.status = Status::Done(o, out);
+                        item.status = Status::Done(o, out, m);
                     }
                 }
                 Msg::Failed(i, e) => {
@@ -324,6 +331,7 @@ impl eframe::App for App {
                         }
                     });
                 ui.checkbox(&mut self.white_bg, "背景抹白");
+                ui.checkbox(&mut self.mirror, "生成对称视频");
                 ui.separator();
                 let pending = self
                     .items
@@ -404,12 +412,19 @@ impl eframe::App for App {
                                     remove = Some(idx);
                                 }
                                 match &item.status {
-                                    Status::Done(o, out) => {
-                                        ui.label(format!(
+                                    Status::Done(o, out, mirror) => {
+                                        let mut text = format!(
                                             "→ {:.2} MB（{:.0} 倍）",
                                             o.out_size as f64 / 1_048_576.0,
                                             o.ratio()
-                                        ));
+                                        );
+                                        if let Some((om, _)) = mirror {
+                                            text.push_str(&format!(
+                                                "｜镜像 {:.2} MB",
+                                                om.out_size as f64 / 1_048_576.0
+                                            ));
+                                        }
+                                        ui.label(text);
                                         if ui.small_button("目录").clicked() {
                                             if let Some(dir) = out.parent() {
                                                 let _ = std::process::Command::new("explorer")
