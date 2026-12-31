@@ -7,7 +7,7 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Platform: Windows x64](https://img.shields.io/badge/platform-Windows%20x64-0078D6.svg)](#windows-x64)
 [![Rust 2021](https://img.shields.io/badge/rust-2021%20edition-orange.svg)](https://www.rust-lang.org/)
-[![Version](https://img.shields.io/badge/version-0.1.0-brightgreen.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-0.1.2-brightgreen.svg)](CHANGELOG.md)
 
 [Download](#download) · [Features](#features) · [Usage](#usage) · [How it works](#how-it-works) · [Build](#build-from-source)
 
@@ -62,7 +62,7 @@ The same clip becomes a **1.00 MB** H.264 MP4 — about **238× smaller**.
 
 ### Windows x64
 
-Grab `cadcompress-0.1.0-windows-x64.7z` from the [Releases](../../releases) page, extract
+Grab `cadcompress-0.1.2-windows-x64.7z` from the [Releases](../../releases) page, extract
 it anywhere, and run:
 
 - **`cadcompress-gui.exe`** — drag-and-drop GUI.
